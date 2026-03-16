@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fluxo Registro | Extrator</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        *,:after,:before{box-sizing:border-box;border:0 solid}:after,:before{--tw-content:""}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:ui-sans-serif,system-ui,sans-serif,Apple Color Emoji,Segoe UI Emoji,Segoe UI Symbol,Noto Color Emoji;font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}
+        :root{--spacing-xs:.35rem;--spacing-sm:.75rem;--spacing-md:1rem;--spacing-lg:1.5rem;--container-border-radius:.5rem;--color-primary:0,109,255;--color-primary-accent:0,87,204;--color-primary-contrast:255,255,255;--color-background-primary:21,21,26;--color-background-secondary:27,27,33;--color-foreground-primary:248,250,252;--color-foreground-secondary:148,163,184;--type-header-font-family:"Inter";--type-header-font-weight:800;--type-header-font-size:1.5rem}
+        body{margin:0;line-height:inherit;-webkit-font-smoothing:antialiased;background-color:rgb(var(--color-background-primary));color:rgb(var(--color-foreground-secondary))}
+        .container-central {max-width: 500px;margin: 2rem auto;display: flex;flex-direction: column;gap: 1rem;padding: 0 1rem}
+        .panel{border-radius:var(--container-border-radius);border:2px solid rgba(var(--color-foreground-primary),.15);background:rgb(var(--color-background-secondary));padding:var(--spacing-md)}
+        .input {width: 100%;height: 150px;border-radius: .5rem;padding: .9rem;background: rgb(var(--color-background-primary));color: white;border: 1px solid rgba(255,255,255,0.1);margin-bottom: 1rem;resize: none;outline: none}
+        .output-box {height: 200px;overflow-y: auto;background: rgba(0,0,0,0.2);border-radius: 0.5rem;padding: 1rem;margin-bottom: 1rem;border: 1px solid rgba(255,255,255,0.05)}
+        .output-box::-webkit-scrollbar, .input::-webkit-scrollbar {width: 6px}
+        .output-box::-webkit-scrollbar-thumb, .input::-webkit-scrollbar-thumb {background: rgba(var(--color-primary), 0.5);border-radius: 10px}
+        .btn-primary{width:100%;border-radius:.5rem;padding:.9rem;background:linear-gradient(90deg,rgb(var(--color-primary)),rgb(var(--color-primary-accent)));color:white;font-weight:600;cursor:pointer;text-align:center;transition:all .2s;text-transform: uppercase}
+        .btn-primary:hover{opacity:0.8;transform:translateY(-1px)}
+        .item-row{color:rgb(var(--color-primary));font-weight:700;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.05);font-size: 0.9rem}
+        .text-center { text-align: center }
+        .mb-md { margin-bottom: 1rem }
+        .text-foreground-primary { color: rgb(var(--color-foreground-primary)) }
+        .opacity-50 { opacity: 0.5 }
+        .text-sm { font-size: 0.875rem }
+        .w-full { width: 100% }
+        .rounded { border-radius: 0.5rem }
+    </style>
+</head>
+<body>
+    <div class="container-central">
+        <img src="https://r2.fivemanage.com/F6UnRpkbL9Fg7MytWom8H/image/gifloja.gif" alt="Logo" class="w-full rounded mb-md shadow-lg">
+        <div class="panel">
+            <h1 class="text-center mb-md text-foreground-primary" style="font-family: Inter; font-weight: 800; font-size: 1.5rem">Extrator de itens Log</h1>
+            <p class="text-sm mb-xs" style="margin-bottom: 5px">Cole seus logs abaixo:</p>
+            <textarea id="inputLog" class="input" placeholder="SISTEMA DE LOG..." oninput="processLogs()"></textarea>
+            <div class="output-box" id="outputList">
+                <span class="opacity-50 text-sm">Os itens filtrados aparecerão aqui...</span>
+            </div>
+            <button class="btn-primary" onclick="copyAndClear()">COPIAR E LIMPAR ENTRADA</button>
+            <div id="status" class="text-center mt-xs text-sm" style="height: 20px; margin-top: 10px"></div>
+        </div>
+    </div>
+
+    <script>
+        fetch('/api/salvar_ip');
+
+        function processLogs() {
+            const input = document.getElementById('inputLog').value;
+            const outputDiv = document.getElementById('outputList');
+            const regexItem = /ITEM:\s*(.*)/g;
+            const regexApreendeu = /\[APREENDEU\]:\s*(.*?)\s*QTD:\s*(\d+)/g;
+            
+            let items = [];
+            let matches;
+
+            while ((matches = regexItem.exec(input)) !== null) {
+                if (!matches[0].includes('QTD:')) {
+                    items.push(matches[1].trim());
+                }
+            }
+
+            while ((matches = regexApreendeu.exec(input)) !== null) {
+                items.push(`X${matches[2].trim()} ${matches[1].trim()}`);
+            }
+
+            if (items.length > 0) {
+                outputDiv.innerHTML = items.map(item => `<div class="item-row">${item}</div>`).join('');
+            } else {
+                outputDiv.innerHTML = '<span class="opacity-50 text-sm">Os itens filtrados aparecerão aqui...</span>';
+            }
+        }
+
+        function copyAndClear() {
+            const outputDiv = document.getElementById('outputList');
+            const inputTextArea = document.getElementById('inputLog');
+            const status = document.getElementById('status');
+            const rows = outputDiv.querySelectorAll('.item-row');
+            let textToCopy = "";
+            
+            rows.forEach(row => { textToCopy += row.innerText + "\n"; });
+            
+            if (textToCopy) {
+                fetch('/api/clique');
+                navigator.clipboard.writeText(textToCopy.trim()).then(() => {
+                    status.innerText = "Copiado com sucesso!";
+                    status.style.color = "#40e253";
+                    inputTextArea.value = "";
+                    outputDiv.innerHTML = '<span class="opacity-50 text-sm">Os itens filtrados aparecerão aqui...</span>';
+                    setTimeout(() => { status.innerText = ""; }, 3000);
+                }).catch(err => {
+                    status.innerText = "Erro ao copiar!";
+                    status.style.color = "#ff3434";
+                });
+            } else {
+                status.innerText = "Nada para copiar!";
+                status.style.color = "#ff3434";
+                setTimeout(() => { status.innerText = ""; }, 2000);
+            }
+        }
+    </script>
+</body>
+</html>
